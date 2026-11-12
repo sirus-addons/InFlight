@@ -3,6 +3,7 @@
 ## Notes: Loader for InFlight and/or shows flightmaster locations for Cartographer_Notes and HandyNotes
 ## Notes-zhTW: InFlight 的載入器，自動載入預設的 Cartographer 飛行管理員圖示。
 ## Notes-zhCN: 显示各地飞行点
+## Notes-ruRU: Загрузчик InFlight и/или показ распорядителей полетов для Cartographer_Notes и HandyNotes
 ## Author: TotalPackage
 ## Version: 3.3.005
 

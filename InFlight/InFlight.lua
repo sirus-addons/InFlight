@@ -4,7 +4,6 @@ local InFlight, self = InFlight, InFlight
 local NumTaxiNodes, TaxiNodeGetType, TaxiNodeName, UnitOnTaxi, GetTime = NumTaxiNodes, TaxiNodeGetType, TaxiNodeName, UnitOnTaxi, GetTime
 local format, strsub, floor = format, strsub, floor
 local gtt = GameTooltip
-local oldTakeTaxiNode
 
 -- LIBRARIES
 local smed = LibStub("LibSharedMedia-3.0")
@@ -23,7 +22,7 @@ local L_destparse = ", (.+)"  -- removes main zone name, leaving only subzone
 local L_duration = "Duration: "
 local L_tooltipoption2 = " <Shift left-click> to move."
 local L_tooltipoption3 = " <Right-click> for options."
-local L_confirmpopup = "Take flight to |cffffff00%s%s|r?"
+local L_ToTextPopup = "Set the text between the source and the destination."
 local L_BarOptions = "Bar Options"
 local L_FillUp = "Fill Up"
 local L_Texture = "Texture"
@@ -39,7 +38,7 @@ local L_CompactMode = "Compact Mode"
 local L_ToText = "\"To\" Text"
 local L_Font = "Font"
 local L_FontColor = "Font Color"
-local L_ConfirmFlight = "Confirm Flight"
+local L_Info = "Notes: %s\nAuthor: %s\nVersion: %s"
 if gl == "enUS" then
 	-- do nada and skip ifelse chain
 elseif gl == "deDE" then  -- provided by Brobar
@@ -47,7 +46,6 @@ elseif gl == "deDE" then  -- provided by Brobar
 	L_duration = "Flugdauer: "
 	L_tooltipoption2 = " <Shift Links-Klick> zum Bewegen."
 	L_tooltipoption3 = " <Rechts-Klick> f\195\188r Optionen."
-	L_confirmpopup = "Flug nehmen zu |cffffff00%s%s|r?"
 	L_BarOptions = "Statusoptionen"
 	L_FillUp = "F\195\188llen"
 	L_Texture = "Textur"
@@ -63,13 +61,11 @@ elseif gl == "deDE" then  -- provided by Brobar
 	L_ToText = "\"Nach\" Text"
 	L_Font = "Schriftart"
 	L_FontColor = "Schriftfarbe"
-	L_ConfirmFlight = "Flug best\195\164tigen"
 elseif gl == "koKR" then
 	--L_destparse = ", (.+)"  -- removes main zone name, leaving only subzone
 	L_duration = "지속시간: "
 	L_tooltipoption2 = " <쉬프트+클릭> 하면 이동합니다."
 	L_tooltipoption3 = " <오른쪽-클릭> 하면 설정을 엽니다."
-	--L_confirmpopup = "Take flight to |cffffff00%s%s|r?"
 	L_BarOptions = "바 설정"
 	L_FillUp = "바 채우기"
 	L_Texture = "바 텍스처"
@@ -85,13 +81,11 @@ elseif gl == "koKR" then
 	-- L_ToText = "\"To\" Text"
 	L_Font = "글꼴"
 	L_FontColor = "글꼴 색상"
-	L_ConfirmFlight = "경로 확인"
 elseif gl == "zhTW" then
 	L_destparse = "，(.+)"  -- removes main zone name, leaving only subzone
 	L_duration = "時間: "
 	L_tooltipoption2 = " Shift-左擊: 移動"
 	L_tooltipoption3 = " 右擊: 打開設定選單"
-	L_confirmpopup = "你確定你要飛到|cffffff00%s%s|r?"
 	L_BarOptions = "外觀"
 	L_FillUp = "遞增"
 	L_Texture = "時間條紋理"
@@ -107,13 +101,11 @@ elseif gl == "zhTW" then
 	L_ToText = "「到」文字"
 	L_Font = "字形"
 	L_FontColor = "字形顏色"
-	L_ConfirmFlight = "確定飛行"
 elseif gl == "esES" then
 	--L_destparse = ", (.+)"  -- removes main zone name, leaving only subzone
 	L_duration = "Duración: "
 	L_tooltipoption2 = " <Shift+Click-Izquierdo> para mover."
 	L_tooltipoption3 = " <Click-Derecho> para Opciones."
-	L_confirmpopup = "¿Coger un vuelo hacia |cffffff00%s%s|r?"
 	L_BarOptions = "Opciones de la Barra"
 	L_FillUp = "Rellenar"
 	L_Texture = "Textura"
@@ -129,13 +121,12 @@ elseif gl == "esES" then
 	L_ToText = "Texto \"Hacia\""
 	L_Font = "Fuente"
 	L_FontColor = "Color"
-	L_ConfirmFlight = "Confirmar Vuelo"
 elseif gl == "ruRU" then  -- Translated by StingerSoft (Эритнулл ака Шептун)
 	--L_destparse = ", (.+)"  -- удаляет название основной зоны, оставляя только подзону
 	L_duration = "Продолжительность полета: "
 	L_tooltipoption2 = " <Shift левый-клик> для перемещения."
 	L_tooltipoption3 = " <Правый-клик> для опций."
-	L_confirmpopup = "Лететь в |cffffff00%s%s|r?"
+	L_ToTextPopup = "Введите текст между названиями пунктов вылета и прибытия."
 	L_BarOptions = "Опции полосы"
 	L_FillUp = "Заполнять"
 	L_Texture = "Текстура"
@@ -151,13 +142,12 @@ elseif gl == "ruRU" then  -- Translated by StingerSoft (Эритнулл ака 
 	L_ToText = "\"в\" Текст"
 	L_Font = "Шрифт"
 	L_FontColor = "Цвет шрифта"
-	L_ConfirmFlight = "Подтверждать полет"
+	L_Info = "Описание: %s\nАвтор: %s\nВерсия: %s"
 elseif gl == "frFR" then
 	L_destparse = ", (.+)" -- removes main zone name, leaving only subzone
 	L_duration = "Durée: "
 	L_tooltipoption2 = " <Shift clic gauche> pour se déplacer."
 	L_tooltipoption3 = " <clic droit> f\195\188r Options."
-	L_confirmpopup = "Prenez votre envol pour |cffffff00%s%s|r?"
 	L_BarOptions = "Status Options"
 	L_FillUp = "compléter"
 	L_Texture = "Texture"
@@ -173,7 +163,6 @@ elseif gl == "frFR" then
 	L_ToText = "\"Après\" Text"
 	L_Font = "Font"
 	L_FontColor = "Couleur de font"
-	L_ConfirmFlight = "Confirmer votre vol"
 end
 
 -- LOCAL FUNCTIONS
@@ -197,6 +186,16 @@ local function SetToUnknown()  -- setup bar for flights with unknown time
 	endText = "??"
 	spark:Hide()
 end
+local function GetSavedTime(s, d)
+	local t = vars[s]
+	if t and t[d] then return t[d] end
+	local faction = UnitFactionGroup("player")
+	if faction == "Alliance" or faction == "Horde" then return end
+	for _, ft in pairs(InFlightVars) do
+		t = type(ft) == "table" and ft ~= vars and ft[s]
+		if t and t[d] then return t[d] end
+	end
+end
 local function GetEstimatedTime(slot)  -- estimates flight times based on hops
 	local etime, numnodes = 0, NumTaxiNodes()
 	for hop = 1, GetNumRoutes(slot), 1 do
@@ -213,8 +212,9 @@ local function GetEstimatedTime(slot)  -- estimates flight times based on hops
 			end
 			if s and d then break end
 		end
-		if s and d and vars[s] and vars[s][d] then
-			etime = etime + vars[s][d]
+		local htime = s and d and GetSavedTime(s, d)
+		if htime then
+			etime = etime + htime
 		else
 			return nil
 		end
@@ -225,13 +225,20 @@ local function postTaxiNodeOnButtonEnter(button) -- adds duration info to node t
 	local id = button:GetID()
 	if TaxiNodeGetType(id) ~= "REACHABLE" then return end
 	
-	local ftime = (vars[source] and vars[source][ ShortenName(TaxiNodeName(id)) ]) or GetEstimatedTime(id) or 0
+	local ftime = GetSavedTime(source, ShortenName(TaxiNodeName(id))) or GetEstimatedTime(id) or 0
 	if ftime > 0 then
 		gtt:AddLine(L_duration..FormatTime(ftime), 1, 1, 1)
 	else
 		gtt:AddLine(L_duration.."-:--", 0.8, 0.8, 0.8)
 	end
 	gtt:Show()
+end
+local function preTaxiNodeOnClick(button)
+	if TaxiNodeGetType(button:GetID()) ~= "REACHABLE" then return end
+	Dismount()
+	if CanExitVehicle() == 1 then
+		VehicleExit()
+	end
 end
 
 ----------------------------
@@ -245,7 +252,9 @@ function InFlight:LoadBulk()  -- called from InFlight_Load
 	db = InFlightDB.perchar and InFlightCharDB or InFlightDB
 	
 	InFlightVars = InFlightVars or { Alliance = {}, Horde = {}, }  -- flight time data
-	vars = InFlightVars[UnitFactionGroup("player")]
+	local faction = UnitFactionGroup("player") or "Neutral"
+	InFlightVars[faction] = InFlightVars[faction] or {}
+	vars = InFlightVars[faction]
 	
 	if db.dbinit ~= 20 then
 		db.dbinit = 20
@@ -259,7 +268,6 @@ function InFlight:LoadBulk()  -- called from InFlight_Load
 			end
 		end
 		SetDefaults(db, {
-			confirmflight = false,
 			fill = true,
 			inline = false,
 			border = "Blizzard Dialog",
@@ -291,32 +299,18 @@ function InFlight:LoadBulk()  -- called from InFlight_Load
 	end
 	self.LoadDefaults = nil
 	
-	oldTakeTaxiNode = TakeTaxiNode
-	TakeTaxiNode = function(slot)
+	hooksecurefunc("TakeTaxiNode", function(slot)
 		if TaxiNodeGetType(slot) ~= "REACHABLE" then return end
 		destination = ShortenName(TaxiNodeName(slot))
-		local t = vars[source]
-		if t and t[destination] and t[destination] > 0 then  -- saved variables lookup
-			endTime = t[destination]
+		local stime = GetSavedTime(source, destination)
+		if stime and stime > 0 then  -- saved variables lookup
+			endTime = stime
 		else
 			endTime = GetEstimatedTime(slot)
 		end
-		if db.confirmflight then  -- confirm flight
-			StaticPopupDialogs.INFLIGHTCONFIRM = StaticPopupDialogs.INFLIGHTCONFIRM or {
-				button1 = OKAY, button2 = CANCEL,
-				OnAccept = function(this, data) InFlight:StartTimer(data) end,
-				timeout = 0, exclusive = 1, hideOnEscape = 1,
-			}
-			StaticPopupDialogs.INFLIGHTCONFIRM.text = format(L_confirmpopup, destination, endTime and format(" (%s)", FormatTime(endTime)) or "")
-
-			local dialog = StaticPopup_Show("INFLIGHTCONFIRM")
-			if dialog then 
-				dialog.data = slot 
-			end
-		else  -- just take the flight
-			self:StartTimer(slot)
-		end
-	end
+		self:StartTimer()
+	end)
+	hooksecurefunc("TaxiRequestEarlyLanding", function() porttaken = true end)
 
 	-- function hooks to detect if a user took a summon
 	hooksecurefunc("AcceptBattlefieldPort", function(index, accept) porttaken = accept and true end)
@@ -334,6 +328,7 @@ function InFlight:InitSource()  -- cache source location and hook tooltips
 		local tb = _G["TaxiButton"..i]
 		if tb and not tb.inflighted then
 			tb:HookScript("OnEnter", postTaxiNodeOnButtonEnter)
+			tb:HookScript("PreClick", preTaxiNodeOnClick)
 			tb.inflighted = true
 		end
 		if TaxiNodeGetType(i) == "CURRENT" then
@@ -343,7 +338,7 @@ function InFlight:InitSource()  -- cache source location and hook tooltips
 end
 
 ----------------------------------
-function InFlight:StartTimer(slot)  -- lift off
+function InFlight:StartTimer()  -- lift off
 ----------------------------------
 	Dismount()
 	if CanExitVehicle() == 1 then
@@ -370,10 +365,6 @@ function InFlight:StartTimer(slot)  -- lift off
 	self:RegisterEvent("PLAYER_ENTERING_WORLD")
 	self:RegisterEvent("PLAYER_LEAVING_WORLD")
 	self:Show()
-	
-	if slot then
-		oldTakeTaxiNode(slot)
-	end
 end
 
 ---------------------------------------
@@ -466,7 +457,7 @@ do  -- timer bar
 					local value = (db.fill and totalTime) or (endTime - totalTime)
 					sb:SetValue(value / endTime)
 					spark:SetPoint("CENTER", sb, "LEFT", value * rat, 0)
-					FormatTime(value, timeText)
+					FormatTime(max(endTime - totalTime, 0), timeText)
 				end
 			else  -- destination time is unknown, so show that it's timing
 				FormatTime(totalTime, timeText)
@@ -474,6 +465,7 @@ do  -- timer bar
 		end
 		function self:PLAYER_LEAVING_WORLD()
 			inworld = nil
+			porttaken = true
 		end
 		function self:PLAYER_ENTERING_WORLD()
 			inworld = true
@@ -568,9 +560,9 @@ function InFlight:SetLayout(this)  -- setups the options in the default interfac
 	SetPoints(t2, "TOPLEFT", t1, "BOTTOMLEFT", 0, -8, "RIGHT", this, "RIGHT", -32, 0)
 	t2:SetNonSpaceWrap(true)
 	local function GetInfo(field)
-		return GetAddOnMetadata("InFlight", field) or "N/A"
+		return GetAddOnMetadata("InFlight", field.."-"..gl) or GetAddOnMetadata("InFlight", field) or "N/A"
 	end
-	t2:SetFormattedText("Notes: %s\nAuthor: %s\nVersion: %s", GetInfo("Notes"), GetInfo("Author"), GetInfo("Version"))
+	t2:SetFormattedText(L_Info, GetInfo("Notes"), GetInfo("Author"), GetInfo("Version"))
 
 	local b = CreateFrame("Button", nil, this, "UIPanelButtonTemplate")
 	b:SetWidth(120)
@@ -602,7 +594,7 @@ function InFlight.ShowOptions()
 			HideCheck(b)
 			if k == "totext" then
 				StaticPopupDialogs["InFlightToText"] = StaticPopupDialogs["InFlightToText"] or {
-					text = "Set your busy message.",
+					text = L_ToTextPopup,
 					button1 = ACCEPT, button2 = CANCEL,
 					hasEditBox = 1, maxLetters = 12,
 					OnAccept = function(self)
@@ -792,7 +784,6 @@ function InFlight.ShowOptions()
 					AddList(lvl, _G.FONT_SIZE, "fontsize")
 					AddColor(lvl, L_FontColor, "fontcolor")
 				elseif sub == "other" then
-					AddToggle(lvl, L_ConfirmFlight, "confirmflight")
 					AddToggle(lvl, _G.CHARACTER.." ".._G.SAVE, "perchar")
 					AddExecute(lvl, _G.RESET_TO_DEFAULT, "resetall")
 				end

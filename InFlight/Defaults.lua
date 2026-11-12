@@ -3,7 +3,7 @@
 --------------------------------
 function InFlight:LoadDefaults()
 --------------------------------
-print("|cff00ff00InFlight|r: default data updated.")
+print("|cff00ff00InFlight|r: "..(GetLocale() == "ruRU" and "данные маршрутов по умолчанию обновлены." or "default data updated."))
 	
 -- LOCALIZATION
 local localization
@@ -351,7 +351,7 @@ elseif locale == "ruRU" then
 		["Ironforge"] = "Стальгорн",
 		["Moonglade"] = "Лунная поляна",
 		["Gadgetzan"] = "Прибамбасск",
-		["Thelsamar"] = "Телcамар",
+		["Thelsamar"] = "Телсамар",
 		["Morgan's Vigil"] = "Дозор Моргана",
 		["Altar of Sha'tar"] = "Алтарь Ша'тара",
 		["Astranaar"] = "Астранаар",
@@ -460,7 +460,7 @@ elseif locale == "ruRU" then
 		["Hammerfall"] = "Павший Молот",
 		["Booty Bay"] = "Пиратская бухта",
 		["The Sepulcher"] = "Гробница",
-		["Undercity"] = "	Подгород",
+		["Undercity"] = "Подгород",
 		["Thorium Point"] = "Лагерь Братства Тория",
 		["Silvermoon City"] = "Луносвет",
 		["Shattered Sun Staging Area"] = "Подготовительный плацдарм Расколотого Солнца",
@@ -480,7 +480,7 @@ elseif locale == "ruRU" then
 		["Thondoril River"] = "Река Тондрорил",
 		["Flame Crest"] = "Пламенеющий Стяг",
 		["Bor'gorok Outpost"] = "Застава Бор'горока",
-		["Altar of Sha'tar"] = "	Алтарь Ша'тар",
+		["Altar of Sha'tar"] = "Алтарь Ша'тар",
 		["Stonebreaker Hold"] = "Форт Камнеломов",
 		["Shadowmoon Village"] = "Деревня Призрачной Луны",
 		["Cosmowrench"] = "Космоворот",
@@ -549,7 +549,7 @@ elseif locale == "ruRU" then
 		["Aerie Peak"] = "Заоблачный пик",
 		["Sentinel Hill"] = "Сторожевой холм",
 		["Stormwind"] = "Штормград",
-		["Thelsamar"] = "Телcамар",
+		["Thelsamar"] = "Телсамар",
 		["Menethil Harbor"] = "Гавань Менетилов",
 		["Lakeshire"] = "Приозерье",
 		["Frosthold"] = "Ледяная крепость",
