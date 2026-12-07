@@ -1,7 +1,7 @@
 ## Interface: 30300
 ## Title: InFlight
-## Notes: Statusbar timer for your flightpaths.
-## Notes-ruRU: Шкала времени полета по маршрутам.
+## Notes: |@Version: 1@|Statusbar timer for your flightpaths.
+## Notes-ruRU: |@Version: 1@|Шкала времени полета по маршрутам.
 ## Author: TotalPackage
 ## Version: 3.3.005
 
