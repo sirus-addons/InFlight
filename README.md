@@ -15,3 +15,12 @@
 Исправление событий — robgha01: https://github.com/robgha01/InFlight  
 Порт для 3.3.5 — NotYourAverageGamer: https://github.com/NotYourAverageGamer/InFlight-3.3.5 (лицензия MIT, см. файл LICENSE)  
 LibSharedMedia-3.0 — Elkano, лицензия LGPL v2.1.
+
+**Скриншоты:**
+
+![](https://raw.githubusercontent.com/sirus-addons/InFlight/master/.screenshots/1.png)
+![](https://raw.githubusercontent.com/sirus-addons/InFlight/master/.screenshots/2.png)
+![](https://raw.githubusercontent.com/sirus-addons/InFlight/master/.screenshots/3.png)
+![](https://raw.githubusercontent.com/sirus-addons/InFlight/master/.screenshots/4.png)
+![](https://raw.githubusercontent.com/sirus-addons/InFlight/master/.screenshots/5.png)
+![](https://raw.githubusercontent.com/sirus-addons/InFlight/master/.screenshots/6.png)
