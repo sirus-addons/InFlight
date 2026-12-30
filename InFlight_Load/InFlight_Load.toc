@@ -1,10 +1,11 @@
-## Interface: 30300
+## Interface: 50400
+## X-SIRUS-VERSION: 1
 ## Title: InFlight_Load
-## Notes: |@Version: 1@|Loader for InFlight and/or shows flightmaster locations for Cartographer_Notes and HandyNotes
-## Notes-zhTW: |@Version: 1@|InFlight 的載入器，自動載入預設的 Cartographer 飛行管理員圖示。
-## Notes-zhCN: |@Version: 1@|显示各地飞行点
-## Notes-ruRU: |@Version: 1@|Загрузчик InFlight и/или показ распорядителей полетов для Cartographer_Notes и HandyNotes
-## Author: TotalPackage
+## Notes: Loader for InFlight and/or shows flightmaster locations for Cartographer_Notes and HandyNotes
+## Notes-zhTW: InFlight 的載入器，自動載入預設的 Cartographer 飛行管理員圖示。
+## Notes-zhCN: 显示各地飞行点
+## Notes-ruRU: Загрузчик InFlight и/или показ распорядителей полетов для Cartographer_Notes и HandyNotes
+## Author: Sirus
 ## Version: 3.3.005
 
 ## SavedVariablesPerCharacter: InFlightCartoDB

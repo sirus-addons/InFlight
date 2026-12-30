@@ -223,6 +223,7 @@ if select(4, GetAddOnInfo("InFlight")) then  -- maybe this stuff gets garbage co
 	   	SLASH_INFLIGHT1 = "/inflight"
 
 		local panel = CreateFrame("Frame")
+		panel:Hide()
 		panel.name = "InFlight"
 		panel:SetScript("OnShow", function(this)
 			if LoadInFlight() and InFlight.SetLayout then
@@ -265,7 +266,7 @@ end
 
 
 if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
-	local BZ, BZR
+	local BZ, BZR, dbfaction
 	-- Cartographer_Notes LOCALIZATION
 	local itext = "Flight Master"
 	local pvp = "PvP"
@@ -308,13 +309,15 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 		special = "Особые"
 	end
 	local UpdateMapMod
+	local function TaxiKey(c, i)
+		local x, y = TaxiNodePosition(i)
+		if c and x and y then return format("%d:%d:%d", c, x * 1000, y * 1000) end
+	end
 	local function GetTaxiID(misc)
 		if misc then return end
 		for i = 1, NumTaxiNodes(), 1 do
 			if TaxiNodeGetType(i) == "CURRENT" then
-				local c = GetCurrentMapContinent()
-				local x, y = TaxiNodePosition(i)
-				return format("%d:%d:%d", c, x * 1000, y * 1000)
+				return TaxiKey(GetCurrentMapContinent(), i)
 			end
 		end
 	end
@@ -325,18 +328,19 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 		local x,y = GetPlayerMapPosition("player")
 		local zone = BZR and BZR[GetRealZoneText()] or GetRealZoneText()
 		
-		UpdateMapMod(c, x, y, zone, misc)
+		if zone and zone ~= "" and x and y and (x ~= 0 or y ~= 0) then
+			UpdateMapMod(c, x, y, zone, misc)
+		end
 		
 		for i = 1, misc and 0 or NumTaxiNodes(), 1 do
 			local ntype = TaxiNodeGetType(i)
 			local found = false
 			if ntype == "REACHABLE" or ntype == "CURRENT" then
-				local x, y = TaxiNodePosition(i)
-				local key = format("%d:%d:%d", c, x * 1000, y * 1000)
+				local key = TaxiKey(c, i)
 				for zone, zonet in pairs(dbfaction) do
 					if type(zonet) == "table" then
 						for source, sourcet in pairs(zonet) do
-							if type(sourcet) == "table" and sourcet.tid == key then
+							if key and type(sourcet) == "table" and sourcet.tid == key then
 								sourcet.icon = "Taxi1"
 								found = true
 								break
@@ -354,18 +358,19 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 	--------------------------------
 	function InFlight:PLAYER_LOGIN()  -- Cartographer and HandyNotes: load POI data and register database
 	--------------------------------
-		if not InFlightCartoDB or InFlightCartoDB.profiles or InFlightCartoDB.ver ~= 3 then
+		if type(InFlightCartoDB) ~= "table" or InFlightCartoDB.ver ~= 3
+			or (InFlightCartoDB.profiles and not InFlightCartoDB.Alliance and not InFlightCartoDB.Horde) then
 			InFlightCartoDB = (self.LoadPOIData and self:LoadPOIData(InFlightCartoDB)) or {}
 			InFlightCartoDB.ver = 3
 		end
 		self.LoadPOIData = nil
 
 		local db = InFlightCartoDB
-		local faction = UnitFactionGroup("player")
+		local faction = UnitFactionGroup("player") or "Neutral"
 		db[faction] = db[faction] or {}
 		dbfaction = db[faction]
 		
-		local Z = LibStub("LibBabble-Zone-3.0", true)
+		local Z = LibStub and LibStub("LibBabble-Zone-3.0", true)
 		BZ = Z and Z:GetLookupTable()
 		BZR = Z and Z:GetReverseLookupTable()
 		
@@ -436,20 +441,19 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 				Taxi1 = "Interface\\TaxiFrame\\UI-Taxi-Icon-Green",
 				Taxi2 = "Interface\\TaxiFrame\\UI-Taxi-Icon-Yellow",
 			}
-			local temp = { }
 			local info = { notCheckable = 1, }
-			local realstate, ddframe, createWaypoint, deleteNode, close, clickedmap, clickedcoord
+			local ddframe, createWaypoint, deleteNode, close, clickedmap, clickedcoord
 			
 			local function getEnglishZoneFromMapFile(mapFile)
 				local c, z = HandyNotes:GetCZ(mapFile)
 				local zone = HandyNotes:GetCZToZone(c, z)
 				return (BZR and BZR[zone]) or zone or "blah"
 			end
-			local function iter(t, prestate)
-				if not t then return end
-				if realstate and not t[realstate] then return end
-				local state, value = next(t, realstate)
-				realstate = state
+			local function iter(cursor)
+				local t = cursor.notes
+				if not t or (cursor.key and not t[cursor.key]) then return end
+				local state, value = next(t, cursor.key)
+				cursor.key = state
 				if value then
 					if type(value) == "table" then
 						local tx, ty = (state % 10001)/10000, floor(state / 10001)/10000
@@ -464,12 +468,10 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 			function HNIF:GetNodes(mapFile, minimap)
 				local cont, zid = HandyNotes:GetCZ(mapFile)
 				if cont and zid == 0 then
-					for k, v in pairs(temp) do
-						temp[k] = nil
-					end
+					local temp = {}
 					for zone, zonet in pairs(dbfaction) do
 						local zonec, zonez = HandyNotes:GetZoneToCZ((BZ and zone ~= "version" and BZ[zone]) or zone)
-						if zonec == cont then
+						if zonec == cont and type(zonet) == "table" then
 							for key, keyt in pairs(zonet) do
 								local tx, ty = (key % 10001)/10000, floor(key / 10001)/10000
 								local coord = HandyNotes:getCoord(tx, ty)
@@ -477,9 +479,9 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 							end
 						end
 					end
-					return iter, temp
+					return iter, { notes = temp }
 				end
-				return iter, dbfaction[getEnglishZoneFromMapFile(mapFile)]
+				return iter, { notes = dbfaction[getEnglishZoneFromMapFile(mapFile)] }
 			end
 			function HNIF:OnClick(button, down, mapFile, coord)
 				if button == "RightButton" and not down then
@@ -488,9 +490,9 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 						ddframe.displayMode = "MENU"
 						deleteNode = function()
 							local cx, cy = HandyNotes:getXY(clickedcoord)
-							if not cx then return end
+							if not cx or not cy then return end
 							local dbcoord = floor(cx*10000 + 0.5) + floor(cy*10000 + 0.5)*10001
-							local dbf = dbfaction[getEnglishZoneFromMapFile(mapFile)]
+							local dbf = dbfaction[getEnglishZoneFromMapFile(clickedmap)]
 							if dbf then dbf[dbcoord] = nil end
 							HandyNotes:UpdatePluginMap("HandyNotes_NotifyUpdate", "InFlight_POI")
 						end
@@ -547,6 +549,7 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 			HandyNotes:RegisterPluginDB("InFlight_POI", HNIF)
 		end  -- end elseif HandyNotes
 
+		self:UnregisterEvent("PLAYER_LOGIN")
 		self.PLAYER_LOGIN = nil
 	end  -- InFlight:PLAYER_LOGIN()
 
@@ -979,24 +982,38 @@ if Cartographer_Notes or (HandyNotes and not HandyNotes_FlightMasters) then
 				},
 			},
 		}
-		for faction, ft in pairs(data) do
-			if prev then
-				for zone, zt in pairs(ft) do
-					local prevzone = prev[faction] and prev[faction][zone]
-					if prevzone then
-						for key, keyt in pairs(zt) do
-							for pkey, pkeyt in pairs(prevzone) do
-								if keyt.tid == pkeyt.tid then
-									keyt.icon = pkeyt.icon
-									break
-								end
+		local function MergeNotes(ft, old)
+			if type(old) ~= "table" then return end
+			for zone, records in pairs(old) do
+				if type(zone) == "string" and type(records) == "table" then
+					local notes = ft[zone] or {}
+					ft[zone] = notes
+					local byID = {}
+					for _, note in pairs(notes) do
+						if note.tid and note.tid ~= "" then byID[note.tid] = note end
+					end
+					for key, saved in pairs(records) do
+						if type(saved) == "string" then saved = { icon = saved } end
+						if type(key) == "number" and type(saved) == "table" then
+							local note = byID[saved.tid] or notes[key]
+							if not note then
+								note = {}
+								notes[key] = note
 							end
+							for field, value in pairs(saved) do note[field] = value end
 						end
 					end
 				end
 			end
-			ft.version = 3
 		end
-		return data
+		if type(prev) ~= "table" then prev = {} end
+		local legacy = type(prev.profiles) == "table" and prev.profiles.Default
+		for faction, ft in pairs(data) do
+			if type(legacy) == "table" then MergeNotes(ft, legacy[faction]) end
+			MergeNotes(ft, prev[faction])
+			ft.version = 3
+			prev[faction] = ft
+		end
+		return prev
 	end
 end

@@ -173,7 +173,7 @@ local function FormatTime(secs, f)  -- simple time format
 	f:SetFormattedText("%d:%02d / %s", secs / 60, secs % 60, endText)
 end
 local function ShortenName(name)  -- shorten name to lighten saved vars and display
-	return gsub(name, L_destparse, "")
+	if name then return (gsub(name, L_destparse, "")) end
 end
 local function SetPoints(f, lp, lrt, lrp, lx, ly, rp, rrt, rrp, rx, ry)
 	f:ClearAllPoints()
@@ -188,22 +188,26 @@ local function SetToUnknown()  -- setup bar for flights with unknown time
 end
 local function GetSavedTime(s, d)
 	local t = vars[s]
-	if t and t[d] then return t[d] end
+	if type(t) == "table" and type(t[d]) == "number" and t[d] > 0 then return t[d] end
 	local faction = UnitFactionGroup("player")
 	if faction == "Alliance" or faction == "Horde" then return end
 	for _, ft in pairs(InFlightVars) do
 		t = type(ft) == "table" and ft ~= vars and ft[s]
-		if t and t[d] then return t[d] end
+		if type(t) == "table" and type(t[d]) == "number" and t[d] > 0 then return t[d] end
 	end
 end
 local function GetEstimatedTime(slot)  -- estimates flight times based on hops
 	local etime, numnodes = 0, NumTaxiNodes()
-	for hop = 1, GetNumRoutes(slot), 1 do
-		local s, sx, sy = nil, floor(100 * TaxiGetSrcX(slot, hop)), floor(100 * TaxiGetSrcY(slot, hop))
-		local d, dx, dy = nil, floor(100 * TaxiGetDestX(slot, hop)), floor(100 * TaxiGetDestY(slot, hop))
+	for hop = 1, GetNumRoutes(slot) or 0 do
+		local sx, sy = TaxiGetSrcX(slot, hop), TaxiGetSrcY(slot, hop)
+		local dx, dy = TaxiGetDestX(slot, hop), TaxiGetDestY(slot, hop)
+		if not sx or not sy or not dx or not dy then return end
+		sx, sy = floor(100 * sx), floor(100 * sy)
+		dx, dy = floor(100 * dx), floor(100 * dy)
+		local s, d
 		for i = 1, numnodes, 1 do
 			local ix, iy = TaxiNodePosition(i)
-			ix, iy = floor(100 * ix), floor(100 * iy)
+			ix, iy = ix and floor(100 * ix), iy and floor(100 * iy)
 			if not s and sx == ix and sy == iy then
 				s = ShortenName(TaxiNodeName(i))
 			end
@@ -213,13 +217,13 @@ local function GetEstimatedTime(slot)  -- estimates flight times based on hops
 			if s and d then break end
 		end
 		local htime = s and d and GetSavedTime(s, d)
-		if htime then
+		if type(htime) == "number" and htime > 0 then
 			etime = etime + htime
 		else
 			return nil
 		end
 	end
-	return etime
+	return etime > 0 and etime or nil
 end
 local function postTaxiNodeOnButtonEnter(button) -- adds duration info to node tooltips
 	local id = button:GetID()
@@ -233,37 +237,54 @@ local function postTaxiNodeOnButtonEnter(button) -- adds duration info to node t
 	end
 	gtt:Show()
 end
-local function preTaxiNodeOnClick(button)
-	if TaxiNodeGetType(button:GetID()) ~= "REACHABLE" then return end
-	Dismount()
-	if CanExitVehicle() == 1 then
+local function preTaxiNodeOnClick(button, mouseButton)
+	if mouseButton ~= "LeftButton" or InCombatLockdown() or UnitAffectingCombat("player") then return end
+	if TaxiNodeGetType(button:GetID()) ~= "REACHABLE" or UnitOnTaxi("player") then return end
+	if CanExitVehicle() then
 		VehicleExit()
+	elseif IsMounted() and not UnitInVehicle("player") then
+		Dismount()
 	end
+end
+
+local function CopySettings(settings)
+	local copy = {}
+	for key, value in pairs(settings) do
+		if key ~= "profiles" and key ~= "profileKeys" then
+			copy[key] = type(value) == "table" and CopyTable(value) or value
+		end
+	end
+	return copy
 end
 
 ----------------------------
 function InFlight:LoadBulk()  -- called from InFlight_Load
 ----------------------------
 	InFlightDB = InFlightDB or {}
-	if InFlightDB.profiles then 
-		InFlightDB = InFlightDB.profiles.Default
-		InFlightDB.profiles = nil
+	if type(InFlightDB.profiles) == "table" and type(InFlightDB.profiles.Default) == "table" then
+		for k, value in pairs(InFlightDB.profiles.Default) do
+			if InFlightDB[k] == nil then InFlightDB[k] = type(value) == "table" and CopyTable(value) or value end
+		end
+	end
+	if InFlightDB.perchar and type(InFlightCharDB) ~= "table" then
+		InFlightCharDB = CopySettings(InFlightDB)
 	end
 	db = InFlightDB.perchar and InFlightCharDB or InFlightDB
+	if InFlightDB.perchar then db.perchar = true end
 	
 	InFlightVars = InFlightVars or { Alliance = {}, Horde = {}, }  -- flight time data
 	local faction = UnitFactionGroup("player") or "Neutral"
 	InFlightVars[faction] = InFlightVars[faction] or {}
 	vars = InFlightVars[faction]
 	
-	if db.dbinit ~= 20 then
-		db.dbinit = 20
+	do
 		local function SetDefaults(db, t)  -- set saved variables
 			for k,v in pairs(t) do
-				if type(db[k]) == "table" then
+				if type(v) == "table" then
+					if type(db[k]) ~= "table" then db[k] = {} end
 					SetDefaults(db[k], v)
-				else
-					db[k] = (db[k] ~= nil and db[k]) or v
+				elseif db[k] == nil then
+					db[k] = v
 				end
 			end
 		end
@@ -283,13 +304,14 @@ function InFlight:LoadBulk()  -- called from InFlight_Load
 			fontcolor = { r = 1.0, g = 1.0, b = 1.0, a = 1.0, },
 			totext = " --> ",
 		} )
-		if self.LoadDefaults then  -- updates to default data
+		if db.dbinit ~= 20 and self.LoadDefaults then  -- updates to default data
 			for faction, t in pairs(self:LoadDefaults()) do
+				InFlightVars[faction] = InFlightVars[faction] or {}
 				for source, dt in pairs(t) do
 					InFlightVars[faction][source] = InFlightVars[faction][source] or { }
 					for destination, dtime in pairs(dt) do
 						local vtime = InFlightVars[faction][source][destination]
-						if not vtime or vtime > dtime then
+						if type(vtime) ~= "number" or vtime <= 0 then
 							InFlightVars[faction][source][destination] = dtime
 						end
 					end
@@ -297,13 +319,14 @@ function InFlight:LoadBulk()  -- called from InFlight_Load
 			end
 		end
 	end
+	db.dbinit = 20
 	self.LoadDefaults = nil
 	
 	hooksecurefunc("TakeTaxiNode", function(slot)
 		if TaxiNodeGetType(slot) ~= "REACHABLE" then return end
 		destination = ShortenName(TaxiNodeName(slot))
 		local stime = GetSavedTime(source, destination)
-		if stime and stime > 0 then  -- saved variables lookup
+		if type(stime) == "number" and stime > 0 then  -- saved variables lookup
 			endTime = stime
 		else
 			endTime = GetEstimatedTime(slot)
@@ -313,9 +336,10 @@ function InFlight:LoadBulk()  -- called from InFlight_Load
 	hooksecurefunc("TaxiRequestEarlyLanding", function() porttaken = true end)
 
 	-- function hooks to detect if a user took a summon
-	hooksecurefunc("AcceptBattlefieldPort", function(index, accept) porttaken = accept and true end)
+	hooksecurefunc("AcceptBattlefieldPort", function(index, accept)
+		if accept and accept ~= 0 then porttaken = true end
+	end)
 	hooksecurefunc("ConfirmSummon", function() porttaken = true end)
-	hooksecurefunc("CompleteLFGRoleCheck", function(bool) porttaken = bool end)
 
 	self:Hide()
 	self.LoadBulk = nil
@@ -324,6 +348,7 @@ end
 ------------------------------
 function InFlight:InitSource()  -- cache source location and hook tooltips
 ------------------------------
+	source = nil
 	for i = 1, NumTaxiNodes(), 1 do
 		local tb = _G["TaxiButton"..i]
 		if tb and not tb.inflighted then
@@ -340,21 +365,18 @@ end
 ----------------------------------
 function InFlight:StartTimer()  -- lift off
 ----------------------------------
-	Dismount()
-	if CanExitVehicle() == 1 then
-		VehicleExit()
-	end
 	if not sb then  -- create the timer bar
 		self:CreateBar()
 	end
 	locText:SetFormattedText("%s%s%s", not db.inline and source or "", not db.inline and db.totext or "", destination or "")
-	if endTime then  -- start the timers and setup statusbar
+	if type(endTime) == "number" and endTime > 0 then  -- start the timers and setup statusbar
 		sb:SetValue((db.fill and 0) or 1)
 		sb:SetStatusBarColor(db.barcolor.r, db.barcolor.g, db.barcolor.b, db.barcolor.a)
 		spark:Show()
 		rat = sb:GetWidth() / endTime
 		endText = FormatTime(endTime)
 	else
+		endTime = nil
 		SetToUnknown()
 	end
 	porttaken = nil
@@ -371,7 +393,7 @@ end
 function InFlight:StartMiscFlight(s, d)  -- called from InFlight_Load for special flights
 ---------------------------------------
 	self:TAXIMAP_OPENED(nil, true)
-	endTime = vars[s] and vars[s][d]
+	endTime = GetSavedTime(s, d)
 	source, destination = s, d
 	self:StartTimer()
 end
@@ -419,8 +441,16 @@ do  -- timer bar
 
 		InFlight:UpdateLook()
 
-		local ontaxi
+		local function StopTimer()
+			self:UnregisterEvent("PLAYER_ENTERING_WORLD")
+			self:UnregisterEvent("PLAYER_LEAVING_WORLD")
+			self:UnregisterEvent("PLAYER_CONTROL_GAINED")
+			endTime, takeoff, inworld = nil, nil, nil
+			sb:Hide()
+			self:Hide()
+		end
 		local function onupdate(this, a1)
+			if not inworld then return end
 			elapsed = elapsed + a1
 			if elapsed < throt then return end
 			totalTime = GetTime() - startTime
@@ -428,25 +458,20 @@ do  -- timer bar
 
 			if takeoff then  -- check if actually in flight after take off (doesn't happen immediately)
 				if UnitOnTaxi("player") then
-					takeoff, ontaxi = nil, true
+					takeoff = nil
 					sb:Show()
 					elapsed, totalTime, startTime = throt - 0.01, 0, GetTime()
 				elseif totalTime > 5 then
-					this:Hide()
+					StopTimer()
 				end
 				return
 			end
-			if not UnitOnTaxi("player") then  -- event bug fix
-				ontaxi = nil
-			end
-			if not ontaxi then  -- flight ended
-				if not porttaken then 
+			if not UnitOnTaxi("player") then
+				if not porttaken and source and destination and totalTime >= 0.5 then
 					vars[source] = vars[source] or { }
 					vars[source][destination] = floor(totalTime + 0.5)
 				end
-				endTime = nil
-				sb:Hide()
-				this:Hide()
+				StopTimer()
 				return
 			end
 			if endTime then  -- update statusbar if destination time is known
@@ -471,14 +496,7 @@ do  -- timer bar
 			inworld = true
 		end
 		function self:PLAYER_CONTROL_GAINED()
-			if not inworld then return end
-			if self:IsShown() then
-				ontaxi = nil
-				onupdate(self, 3)
-			end
-			self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-			self:UnregisterEvent("PLAYER_LEAVING_WORLD")
-			self:UnregisterEvent("PLAYER_CONTROL_GAINED")
+			if inworld and self:IsShown() then onupdate(self, throt) end
 		end
 		self:SetScript("OnUpdate", onupdate)
 		self.CreateBar = nil
@@ -639,10 +657,10 @@ function InFlight.ShowOptions()
 			if not k then return end
 			db[k] = not db[k]
 			if k == "perchar" then
+				InFlightDB.perchar = db[k]
 				if db[k] then
-					InFlightCharDB = db
-				else
-					InFlightCharDB = nil
+					if type(InFlightCharDB) ~= "table" then InFlightCharDB = CopySettings(db) end
+					InFlightCharDB.perchar = true
 				end
 				ReloadUI()
 			end
